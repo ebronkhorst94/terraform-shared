@@ -1,0 +1,40 @@
+name: Bug report
+description: A module behaves differently from its documentation
+labels: [bug]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options: [kms, s3, secret, dynamodb, ecs-service, lambda, static-site, waf, hosted-zone, ctx, other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Module version (ref)
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Terraform and AWS provider versions
+      placeholder: terraform 1.15.5, aws 6.66.0
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Minimal configuration
+      description: Use placeholder account IDs and names.
+      render: hcl
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behaviour
+      description: Include the relevant plan or error output.
+    validations:
+      required: true

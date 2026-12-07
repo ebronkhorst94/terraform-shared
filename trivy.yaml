@@ -1,0 +1,6 @@
+severity:
+  - HIGH
+  - CRITICAL
+misconfiguration:
+  scanners:
+    - terraform
