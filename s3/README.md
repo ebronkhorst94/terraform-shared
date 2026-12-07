@@ -13,6 +13,10 @@ Private S3 bucket (`<name>-<account_id>`) with a deny-by-default bucket policy.
 
 Always enforced: TLS-only access, public access block, `BucketOwnerEnforced`, SSE (S3 or KMS).
 
+### Admin principal
+
+`admin_role_name` is the name of an IAM Identity Center permission set, default `SAML_FullAccess`. The module matches it as the role ARN pattern `arn:aws:iam::<account_id>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<admin_role_name>_*` and exempts that role from every deny on the bucket. Consumers that do not use a `SAML_FullAccess` permission set must set `admin_role_name` to their own admin permission set (and list any CI deploy roles in `admin_principal_arns`), or the deploy role is locked out. The rationale is recorded in ADR [`docs/adr/0002-sso-permission-set-admin-exemption.md`](../docs/adr/0002-sso-permission-set-admin-exemption.md).
+
 ## Caveats
 
 - `allowed_principal_arns` must list every IAM principal granted in `policy_json`, or the deny overrides the grant.
@@ -39,6 +43,8 @@ Always enforced: TLS-only access, public access block, `BucketOwnerEnforced`, SS
   Both arrays are flattened together because a bucket usually has only one of the two and `list-object-versions` omits whichever key is empty; the count guard exists because `delete-objects` rejects an empty list; `--max-items 1000` exists because that is `delete-objects`' per-call limit, not because the list itself needs paging. Loop until the bucket reports zero, then the bucket is empty and `terraform destroy` will succeed.
 
 ## Example
+
+A runnable example lives in [examples/s3](../examples/s3).
 
 ```hcl
 data "aws_iam_policy_document" "flow_logs" {
@@ -69,26 +75,62 @@ module "flow_logs_bucket" {
 }
 ```
 
+## Reference
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+| ---- | ------- |
+| terraform | >= 1.15.5 |
+| aws | >= 6.0, < 7.0 |
+
+## Providers
+
+| Name | Version |
+| ---- | ------- |
+| aws | >= 6.0, < 7.0 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [aws_s3_bucket.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket) | resource |
+| [aws_s3_bucket_cors_configuration.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_cors_configuration) | resource |
+| [aws_s3_bucket_lifecycle_configuration.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_lifecycle_configuration) | resource |
+| [aws_s3_bucket_ownership_controls.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_ownership_controls) | resource |
+| [aws_s3_bucket_policy.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy) | resource |
+| [aws_s3_bucket_public_access_block.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block) | resource |
+| [aws_s3_bucket_server_side_encryption_configuration.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_server_side_encryption_configuration) | resource |
+| [aws_s3_bucket_versioning.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_versioning) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
+| [aws_iam_policy_document.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+
 ## Inputs
 
-| Name | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `name` | `string` | n/a | Base bucket name; account ID appended |
-| `admin_role_name` | `string` | `"SAML_FullAccess"` | Identity Center permission set granted admin read/write |
-| `admin_principal_arns` | `list(string)` | `[]` | Extra IAM principal ARNs with the admin role's rights (exempt from every deny, key administrators). For CI roles that apply the stack |
-| `policy_json` | `string` | `null` | Caller policy document JSON merged into the bucket policy |
-| `allowed_principal_arns` | `list(string)` | `[]` | IAM principal ARNs exempt from the deny |
-| `kms_key_arn` | `string` | `null` | SSE-KMS key; null uses SSE-S3 |
-| `versioning_enabled` | `bool` | `false` | Object versioning |
-| `expiration_days` | `number` | `null` | Object expiry; null disables |
-| `cors_rules` | `list(object)` | `[]` | CORS rules (`allowed_methods`, `allowed_origins`, optional `allowed_headers`, `expose_headers`, `max_age_seconds`); empty disables |
-| `tags` | `map(string)` | `{}` | Bucket tags |
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| name | Base bucket name. The account ID is appended: "<name>-<account\_id>". | `string` | n/a | yes |
+| admin\_principal\_arns | Extra IAM principal ARNs (wildcards allowed) with the same rights as the admin role: exempt from every deny and, where the module creates a KMS key, its key administrators. For CI roles that apply the stack. | `list(string)` | `[]` | no |
+| admin\_role\_name | IAM Identity Center permission set name granted admin read/write and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO\_<name>\_*. | `string` | `"SAML_FullAccess"` | no |
+| allowed\_principal\_arns | IAM principal ARNs (wildcards allowed) exempt from the deny-all statement. Must cover every IAM principal granted access in policy\_json. AWS service principals need no entry. | `list(string)` | `[]` | no |
+| cors\_rules | CORS rules for browser access (e.g. presigned PUT uploads). Only affects preflight; access is still governed by the bucket policy and IAM. Empty disables CORS. | ```list(object({ allowed_methods = list(string) allowed_origins = list(string) allowed_headers = optional(list(string), []) expose_headers = optional(list(string), []) max_age_seconds = optional(number) }))``` | `[]` | no |
+| expiration\_days | Days before current objects expire (and noncurrent versions, when versioned). Null disables expiry. | `number` | `null` | no |
+| kms\_key\_arn | KMS key ARN for SSE-KMS. Null uses SSE-S3 (AES256). | `string` | `null` | no |
+| policy\_json | Rendered aws\_iam\_policy\_document JSON merged into the bucket policy. These statements are the only grants beyond the admin role. | `string` | `null` | no |
+| tags | Tags applied to the bucket. | `map(string)` | `{}` | no |
+| versioning\_enabled | Whether object versioning is enabled. | `bool` | `false` | no |
 
 ## Outputs
 
 | Name | Description |
 | ---- | ----------- |
-| `bucket_id` | Bucket name |
-| `bucket_arn` | Bucket ARN |
-| `bucket_domain_name` | Bucket domain name |
-| `bucket_regional_domain_name` | Regional bucket domain name |
+| bucket\_arn | ARN of the bucket |
+| bucket\_domain\_name | Bucket domain name |
+| bucket\_id | Name (ID) of the bucket |
+| bucket\_regional\_domain\_name | Regional bucket domain name |
+<!-- END_TF_DOCS -->

@@ -6,6 +6,10 @@ locals {
 }
 
 resource "aws_s3_bucket" "main" {
+  #checkov:skip=CKV_AWS_144:Cross-region replication is a consumer decision with cost; needs a second bucket and role
+  #checkov:skip=CKV_AWS_18:Access logging needs a dedicated log bucket outside this module's scope
+  #checkov:skip=CKV_AWS_21:Versioning is opt-in via versioning_enabled
+  #checkov:skip=CKV2_AWS_62:Event notifications depend on consumer workflows
   bucket = local.bucket_name
   tags   = var.tags
 }

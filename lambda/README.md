@@ -26,6 +26,8 @@ With `vpc_config = null` (the default) the function runs in AWS-managed networki
 
 ## Example
 
+A runnable example lives in [examples/lambda](../examples/lambda).
+
 ```hcl
 data "archive_file" "function" {
   type        = "zip"
@@ -54,33 +56,73 @@ module "function" {
 }
 ```
 
+## Reference
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+| ---- | ------- |
+| terraform | >= 1.15.5 |
+| aws | >= 6.0, < 7.0 |
+
+## Providers
+
+| Name | Version |
+| ---- | ------- |
+| aws | >= 6.0, < 7.0 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [aws_cloudwatch_log_group.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_iam_role.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role_policy.application](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.vpc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_lambda_alias.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_alias) | resource |
+| [aws_lambda_function.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
+| [aws_iam_policy_document.assume_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.vpc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+
 ## Inputs
 
-| Name | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `name` | `string` | n/a | Function name; `<name>-<environment>` when `environment` is set |
-| `environment` | `string` | `null` | Environment suffix; null leaves names unsuffixed |
-| `description` | `string` | `null` | Function description |
-| `filename` | `string` | n/a | Deployment package |
-| `handler` | `string` | n/a | Function entrypoint |
-| `runtime` | `string` | `"python3.13"` | Lambda runtime |
-| `architecture` | `string` | `"arm64"` | `arm64` or `x86_64` |
-| `memory_size` | `number` | `256` | Memory in MiB |
-| `timeout` | `number` | `30` | Timeout in seconds |
-| `reserved_concurrent_executions` | `number` | `-1` | Reserved concurrency; -1 unreserved |
-| `environment_variables` | `map(string)` | `{}` | Non-sensitive environment variables |
-| `policy_json` | `string` | `null` | Application permissions as policy document JSON |
-| `vpc_config` | `object` | `null` | Subnets and security groups; null runs outside a VPC |
-| `alias_name` | `string` | `"live"` | Alias callers invoke |
-| `log_level` | `string` | `"INFO"` | Application log level |
-| `log_retention_days` | `number` | `30` | Log group retention |
-| `tags` | `map(string)` | `{}` | Tags for all resources |
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| filename | Path to the deployment package. A changed package publishes a new version and moves the alias to it. | `string` | n/a | yes |
+| handler | Function entrypoint, e.g. package.module.handler | `string` | n/a | yes |
+| name | Function name. Used as the resource name, suffixed with -<environment> when environment is set. | `string` | n/a | yes |
+| alias\_name | Name of the alias callers invoke, kept on the latest published version | `string` | `"live"` | no |
+| architecture | Instruction set architecture of the function | `string` | `"arm64"` | no |
+| description | Description of the function | `string` | `null` | no |
+| environment | Deployment environment suffixed to resource names. Null leaves names unsuffixed, for accounts holding a single environment. | `string` | `null` | no |
+| environment\_variables | Non-sensitive environment variables for the function. Pass secret identifiers, never secret values. | `map(string)` | `{}` | no |
+| log\_level | Application log level emitted in the JSON log format | `string` | `"INFO"` | no |
+| log\_retention\_days | Retention in days for the function log group | `number` | `30` | no |
+| memory\_size | Memory in MiB; CPU scales with it | `number` | `256` | no |
+| policy\_json | Rendered aws\_iam\_policy\_document JSON for the function's AWS access, including any secrets it reads. Null creates the role with logging permissions only. | `string` | `null` | no |
+| reserved\_concurrent\_executions | Concurrency reserved for the function. -1 leaves it unreserved. | `number` | `-1` | no |
+| runtime | Lambda runtime identifier | `string` | `"python3.13"` | no |
+| tags | Tags applied to all resources | `map(string)` | `{}` | no |
+| timeout | Maximum run time in seconds | `number` | `30` | no |
+| vpc\_config | Subnets and security groups to attach the function to. Null runs it outside a VPC with AWS-managed outbound internet. Attached functions get no public IP and need a NAT or VPC endpoints for egress. | ```object({ subnet_ids = list(string) security_group_ids = list(string) })``` | `null` | no |
 
 ## Outputs
 
 | Name | Description |
 | ---- | ----------- |
-| `function_name`, `function_arn` | Function name and unqualified ARN |
-| `alias_name`, `alias_arn` | Alias to invoke |
-| `role_arn`, `role_name` | Execution role |
-| `log_group_name`, `log_group_arn` | Function log group |
+| alias\_arn | ARN of the alias. Point schedules, triggers and invoke permissions here, not at the function. |
+| alias\_name | Name of the alias callers invoke |
+| function\_arn | Unqualified ARN of the function |
+| function\_name | Name of the function |
+| log\_group\_arn | ARN of the function log group |
+| log\_group\_name | Name of the function log group |
+| role\_arn | ARN of the execution role |
+| role\_name | Name of the execution role |
+<!-- END_TF_DOCS -->

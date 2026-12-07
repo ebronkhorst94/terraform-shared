@@ -1,34 +1,73 @@
 # terraform-shared
 
-Opinionated, secure-by-default Terraform modules for AWS. Each module lives in its own top-level directory with a README describing its access model and caveats.
+[![ci](https://github.com/ebronkhorst94/terraform-shared/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ebronkhorst94/terraform-shared/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ebronkhorst94/terraform-shared/badge)](https://scorecard.dev/viewer/?uri=github.com/ebronkhorst94/terraform-shared)
+[![License](https://img.shields.io/github/license/ebronkhorst94/terraform-shared)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/ebronkhorst94/terraform-shared?sort=semver)](https://github.com/ebronkhorst94/terraform-shared/releases)
+
+Secure-by-default Terraform modules for AWS. Each module owns both the resource and its access model: resource policies deny everyone by default, then grant access to an explicit list of principals. Where a module creates encrypted data, it gets its own customer-managed KMS key, and secret values never pass through Terraform state. Every module ships with native `terraform test` suites that check these guarantees offline, and every change is linted, policy-scanned (Checkov, Trivy) and documented before it merges.
+
+## Security model
+
+| Control | What it means |
+| ------- | ------------- |
+| Deny by default | Resource policies (S3, Secrets Manager, DynamoDB, KMS) start with an explicit `Deny` for every principal outside an allow-list, so a same-account role with `s3:*` or `kms:*` still gets nothing. See [ADR-0001](docs/adr/0001-deny-by-default-resource-policies.md). |
+| SSO admin exemption | One IAM Identity Center permission set (`admin_role_name`, default `SAML_FullAccess`) is exempt from the deny, so humans can always manage resources and recover from lockout. See [ADR-0002](docs/adr/0002-sso-permission-set-admin-exemption.md). |
+| Per-resource CMKs | Secrets and DynamoDB tables each get their own KMS key from the shared `kms` module, with rotation enabled and a deny-by-default key policy scoped to the owning service. See [ADR-0003](docs/adr/0003-dedicated-cmk-per-resource.md) and [ADR-0007](docs/adr/0007-unified-kms-module.md). |
+| TLS only | Buckets deny any request where `aws:SecureTransport` is false. CloudFront redirects HTTP to HTTPS. |
+| Secret values out of band | Terraform manages the secret container and its policy. The real value is written with the AWS CLI and never enters state. See [ADR-0004](docs/adr/0004-secret-values-managed-out-of-band.md). |
+| Private networking | ECS services get no public IP. Their security group rules reference other security groups (load balancer, named connections), never CIDR ranges. |
+
+## Modules
+
+| Module | Purpose | Key guarantees |
+| ------ | ------- | -------------- |
+| [`s3`](s3) | Private S3 bucket | Deny-by-default policy, TLS only, public access block, `BucketOwnerEnforced`, SSE-S3 or SSE-KMS |
+| [`kms`](kms) | Customer-managed KMS key | Rotation, deny-by-default key policy, use only through named services, no root delegation |
+| [`secret`](secret) | Secrets Manager secret | Dedicated CMK with rotation, deny-by-default secret and key policies, value set out of band |
+| [`dynamodb`](dynamodb) | On-demand DynamoDB table | Dedicated CMK, deny-by-default table/stream/key policies, PITR, deletion protection |
+| [`ecs-service`](ecs-service) | ECS Fargate service | No public IP, per-service security group, least-privilege execution/task roles, read-only root FS, Service Connect, OTel sidecar |
+| [`lambda`](lambda) | Lambda function | Scoped execution role, JSON logs, alias on the latest published version, optional VPC attachment |
+| [`static-site`](static-site) | Static website | Private S3 behind CloudFront OAC, HTTPS redirect, ACM cert with DNS validation, canonical-host redirect |
+| [`waf`](waf) | Regional WAFv2 web ACL | Rate limiting, header-presence rules, request logging |
+| [`hosted-zone`](hosted-zone) | Public Route53 zone | Outputs registrar name servers |
+| [`ctx`](ctx) | Account context | Reads foundation remote state (VPC, subnets, cluster, zones, certificates) |
+
+Runnable examples for every module are in [`examples/`](examples).
+
+## Usage
+
+Pin a release tag:
+
+```hcl
+module "bucket" {
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//s3?ref=v0.6.0"
+
+  name = "example-artifacts"
+}
+```
 
 ## Requirements
 
 | Name | Version |
 | ---- | ------- |
 | terraform | >= 1.15.5 |
-| aws | 6.66.0 |
+| aws | >= 6.0, < 7.0 |
 
-## Usage
+Modules declare provider version ranges, not exact pins, so you can use them alongside your own providers. Your root module pins the exact version. See [ADR-0006](docs/adr/0006-provider-version-ranges-in-modules.md).
 
-Always pin a git ref:
+## Why not the Terraform Registry?
 
-```hcl
-module "bucket" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//s3?ref=v0.6.0"
+The public registry expects one module per `terraform-aws-<name>` repository. This is a curated monorepo: modules share conventions, the same admin model and one release cadence, and they are consumed by git ref. See [ADR-0005](docs/adr/0005-monorepo-with-git-ref-pinning.md).
 
-  name = "example"
-}
-```
+## Design decisions
 
-## Supported Modules
+Architecture decision records are in [`docs/adr`](docs/adr).
 
-1. S3 Buckets (`s3` — deny-by-default bucket policy, SSO admin (`SAML_FullAccess`) read/write, TLS-only)
-2. Account context (`ctx` — remote state lookup of `terraform-core` foundation outputs: hosted zone, certificates, and the full outputs map)
-3. ECS Fargate services (`ecs-service` — per-service security group, execution/task roles, Service Connect)
-4. Secrets (`secret` — Secrets Manager secret, dedicated CMK, deny-by-default secret and key policies, SSO admin management, out-of-band value)
-5. Web application firewall (`waf` — regional WAFv2 web ACL, rate limiting, header presence rules, request logging)
-6. Lambda functions (`lambda` — execution role, JSON log group, alias on the latest published version, optional VPC attachment)
-7. DynamoDB tables (`dynamodb` — on-demand table, dedicated CMK, deny-by-default resource and key policies, SSO admin management, PITR, deletion protection, optional stream with its own deny-by-default policy)
-8. Hosted zones (`hosted-zone` — public Route53 zone, outputs registrar name servers)
-9. Static sites (`static-site` — private S3 + CloudFront OAC, us-east-1 ACM cert with Route53 validation, apex/alt alias records, canonical-host redirect)
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## License
+
+[Apache-2.0](LICENSE)

@@ -7,10 +7,11 @@ locals {
   # and IAM policies can scope with a single /secret/* wildcard
   secret_name = "/secret/${var.name}"
 
-  kms_key_arn = var.create_kms_key ? aws_kms_key.main[0].arn : var.kms_key_arn
+  kms_key_arn = var.create_kms_key ? module.kms[0].key_arn : var.kms_key_arn
 }
 
 resource "aws_secretsmanager_secret" "main" {
+  #checkov:skip=CKV2_AWS_57:Values are set out of band (ADR-0004); rotation Lambdas are secret-specific and configured by the consumer
   name                    = local.secret_name
   description             = var.description
   kms_key_id              = local.kms_key_arn

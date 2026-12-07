@@ -1,7 +1,5 @@
 data "aws_caller_identity" "current" {}
 
-data "aws_region" "current" {}
-
 locals {
   account_id = data.aws_caller_identity.current.account_id
 }
@@ -27,7 +25,7 @@ resource "aws_dynamodb_table" "main" {
 
   server_side_encryption {
     enabled     = true
-    kms_key_arn = aws_kms_key.main.arn
+    kms_key_arn = module.kms.key_arn
   }
 
   point_in_time_recovery {

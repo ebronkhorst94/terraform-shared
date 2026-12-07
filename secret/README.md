@@ -18,15 +18,19 @@ The module prefixes every secret with `/secret/`, so `name = "example-app"` crea
 
 There is no TLS-only statement — the Secrets Manager API is HTTPS-only.
 
+### Admin principal
+
+`admin_role_name` is the name of an IAM Identity Center permission set, default `SAML_FullAccess`. The module matches it as the role ARN pattern `arn:aws:iam::<account_id>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<admin_role_name>_*` and exempts that role from every deny on the secret and its key policy. Consumers that do not use a `SAML_FullAccess` permission set must set `admin_role_name` to their own admin permission set (and list any CI deploy roles in `admin_principal_arns`), or the deploy role is locked out. The rationale is recorded in ADR [`docs/adr/0002-sso-permission-set-admin-exemption.md`](../docs/adr/0002-sso-permission-set-admin-exemption.md).
+
 ## Encryption
 
-By default (`create_kms_key = true`) each secret gets its own customer-managed key, aliased `alias/secret/<name>` (characters outside `[a-zA-Z0-9/_-]` become `-`), with annual rotation. The key policy mirrors the secret policy:
+By default (`create_kms_key = true`) each secret gets its own customer-managed key from the shared [`kms`](../kms) module, aliased `alias/secret/<name>` (characters outside `[a-zA-Z0-9/_-]` become `-`), with annual rotation. The key policy mirrors the secret policy:
 
 | Principal | Key access |
 | --------- | ---------- |
-| `AWSReservedSSO_<admin_role_name>_*` role | `kms:*` — manages the key and writes secret values |
-| `reader_principal_arns` and `allowed_principal_arns` | `kms:Decrypt` and `kms:DescribeKey`, only through Secrets Manager in the key's region |
-| Everyone else, including the account root | Nothing |
+| `AWSReservedSSO_<admin_role_name>_*` role | Key administration (policy, rotation, aliases, tags, enable/disable, deletion). `Decrypt`, `Encrypt`, `GenerateDataKey*`, `ReEncrypt*`, `DescribeKey` and `CreateGrant` only through Secrets Manager in the key's region, which is how it writes secret values. |
+| `reader_principal_arns` and `allowed_principal_arns` | `kms:Decrypt` and `kms:DescribeKey`, only through Secrets Manager in the key's region, from any account |
+| Everyone else, including the account root | Nothing; cryptographic use and `CreateGrant` are explicitly denied. |
 
 There is no account-root delegation, so IAM identity policies cannot widen access to the key. Readers need no `kms:Decrypt` in their own policies. Cross-account readers work with the created key.
 
@@ -58,6 +62,8 @@ aws secretsmanager put-secret-value \
 
 ## Example
 
+A runnable example lives in [examples/secret](../examples/secret).
+
 ```hcl
 module "example_api_key" {
   source = "git::https://github.com/ebronkhorst94/terraform-shared.git//secret?ref=v0.6.0"
@@ -71,30 +77,63 @@ module "example_api_key" {
 }
 ```
 
+## Reference
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+| ---- | ------- |
+| terraform | >= 1.15.5 |
+| aws | >= 6.0, < 7.0 |
+
+## Providers
+
+| Name | Version |
+| ---- | ------- |
+| aws | >= 6.0, < 7.0 |
+
+## Modules
+
+| Name | Source | Version |
+| ---- | ------ | ------- |
+| kms | ../kms | n/a |
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [aws_secretsmanager_secret.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret) | resource |
+| [aws_secretsmanager_secret_policy.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret_policy) | resource |
+| [aws_secretsmanager_secret_version.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret_version) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
+| [aws_iam_policy_document.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+
 ## Inputs
 
-| Name | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `name` | `string` | n/a | Secret name without the `/secret/` prefix the module adds; account-scoped, no suffix added |
-| `description` | `string` | `null` | Secret description |
-| `reader_principal_arns` | `list(string)` | `[]` | IAM principal ARNs granted read and exempt from the deny |
-| `admin_role_name` | `string` | `"SAML_FullAccess"` | Identity Center permission set granted full management |
-| `admin_principal_arns` | `list(string)` | `[]` | Extra IAM principal ARNs with the admin role's rights (exempt from every deny, key administrators). For CI roles that apply the stack |
-| `policy_json` | `string` | `null` | Caller policy document JSON merged into the secret policy |
-| `allowed_principal_arns` | `list(string)` | `[]` | IAM principal ARNs exempt from the deny, granted nothing |
-| `create_kms_key` | `bool` | `true` | Create a dedicated, fine-grained CMK for the secret |
-| `kms_key_arn` | `string` | `null` | Existing key when `create_kms_key = false`; null uses `aws/secretsmanager` |
-| `kms_deletion_window_days` | `number` | `30` | Deletion window of the created key |
-| `recovery_window_days` | `number` | `30` | Deletion recovery window; 0 deletes immediately |
-| `placeholder_value` | `string` | `"PLACEHOLDER"` | First version's value; later changes ignored |
-| `tags` | `map(string)` | `{}` | Secret tags |
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| name | Name of the secret, without the /secret/ prefix the module adds. Account-scoped, so no account ID suffix is added. | `string` | n/a | yes |
+| admin\_principal\_arns | Extra IAM principal ARNs (wildcards allowed) with the same rights as the admin role: exempt from every deny and, where the module creates a KMS key, its key administrators. For CI roles that apply the stack. | `list(string)` | `[]` | no |
+| admin\_role\_name | IAM Identity Center permission set name granted full management of the secret and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO\_<name>\_*. | `string` | `"SAML_FullAccess"` | no |
+| allowed\_principal\_arns | IAM principal ARNs (wildcards allowed) exempt from the deny-all statement but granted nothing by the module. Must cover every IAM principal granted access in policy\_json. AWS service principals need no entry. | `list(string)` | `[]` | no |
+| create\_kms\_key | Create a dedicated customer-managed KMS key for the secret, manageable only by the admin role and decryptable only by reader\_principal\_arns and allowed\_principal\_arns through Secrets Manager. False uses kms\_key\_arn. | `bool` | `true` | no |
+| description | Description of the secret. | `string` | `null` | no |
+| kms\_deletion\_window\_days | Days KMS waits before deleting the created key after it is destroyed. Only applies with create\_kms\_key. | `number` | `30` | no |
+| kms\_key\_arn | Existing customer-managed KMS key ARN, used only when create\_kms\_key is false. Null then falls back to the AWS-managed aws/secretsmanager key, which cannot be read cross-account. | `string` | `null` | no |
+| placeholder\_value | Value written to the first secret version so the secret is never versionless. Subsequent changes are ignored; the real value is set out-of-band. | `string` | `"PLACEHOLDER"` | no |
+| policy\_json | Rendered aws\_iam\_policy\_document JSON merged into the secret policy, for grants the module does not model (service principals, rotation Lambdas). Null adds nothing. | `string` | `null` | no |
+| reader\_principal\_arns | IAM principal ARNs (wildcards allowed) granted GetSecretValue and DescribeSecret, and exempt from the deny-all statement. Cross-account readers require kms\_key\_arn. | `list(string)` | `[]` | no |
+| recovery\_window\_days | Days AWS retains the secret after deletion before purging it. 0 deletes immediately with no recovery. | `number` | `30` | no |
+| tags | Tags applied to the secret. | `map(string)` | `{}` | no |
 
 ## Outputs
 
 | Name | Description |
 | ---- | ----------- |
-| `secret_id` | Secret ID (ARN) |
-| `secret_arn` | Secret ARN |
-| `secret_name` | Secret name |
-| `kms_key_arn` | ARN of the encrypting key; null when AWS-managed |
-| `kms_key_id` | Encrypting key as recorded on the secret; null when AWS-managed |
+| kms\_key\_arn | ARN of the KMS key encrypting the secret. Null when the AWS-managed aws/secretsmanager key is used. |
+| kms\_key\_id | KMS key encrypting the secret, as recorded on the secret. Null when the AWS-managed aws/secretsmanager key is used. |
+| secret\_arn | ARN of the secret |
+| secret\_id | ID (ARN) of the secret |
+| secret\_name | Name of the secret |
+<!-- END_TF_DOCS -->
