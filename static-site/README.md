@@ -64,8 +64,8 @@ Always enforced: TLS-only bucket access, `BucketOwnerEnforced`, SSE-S3, HTTPS re
 
 | Name | Version |
 | ---- | ------- |
-| aws | 6.75.0 |
-| aws.us\_east\_1 | 6.75.0 |
+| aws | >= 6.0, < 7.0 |
+| aws.us\_east\_1 | >= 6.0, < 7.0 |
 
 ## Modules
 

@@ -55,7 +55,7 @@ A runnable example lives in [examples/waf](../examples/waf).
 
 | Name | Version |
 | ---- | ------- |
-| aws | 6.75.0 |
+| aws | >= 6.0, < 7.0 |
 
 ## Modules
 

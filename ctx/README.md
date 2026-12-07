@@ -104,7 +104,7 @@ Route keys are unique per API, so stacks should claim a path prefix each.
 
 | Name | Version |
 | ---- | ------- |
-| aws | 6.75.0 |
+| aws | >= 6.0, < 7.0 |
 | terraform | n/a |
 
 ## Modules
