@@ -21,7 +21,7 @@ pre-commit install
    for m in */versions.tf; do (cd "$(dirname "$m")" && terraform init -backend=false -input=false >/dev/null && terraform validate && terraform test); done
    tflint --init && tflint --recursive --config "$PWD/.tflint.hcl"
    for m in */versions.tf; do terraform-docs --config .terraform-docs.yml "$(dirname "$m")"; done
-   checkov -d . --config-file .checkov.yml
+   docker run --rm -v "$PWD:/src" -w /src ghcr.io/bridgecrewio/checkov:3.4.14 -d . --config-file .checkov.yml
    trivy config --config trivy.yaml .
    ```
 

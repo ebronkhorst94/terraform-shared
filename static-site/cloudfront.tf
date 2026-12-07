@@ -23,6 +23,7 @@ resource "aws_cloudfront_function" "main" {
 # Static content from a private origin; a CloudFront web ACL is optional per site and adds cost
 #trivy:ignore:AWS-0011
 resource "aws_cloudfront_distribution" "main" {
+  #checkov:skip=CKV2_AWS_47:No web ACL is attached by default; see CKV_AWS_68
   #checkov:skip=CKV_AWS_68:Static content from a private origin; a CloudFront web ACL is optional per site and adds cost
   #checkov:skip=CKV_AWS_86:Access logging needs a log bucket outside this module's scope
   #checkov:skip=CKV_AWS_310:Single S3 origin; S3 durability makes origin failover unnecessary

@@ -11,6 +11,7 @@ locals {
 }
 
 resource "aws_secretsmanager_secret" "main" {
+  #checkov:skip=CKV2_AWS_57:Values are set out of band (ADR-0004); rotation Lambdas are secret-specific and configured by the consumer
   name                    = local.secret_name
   description             = var.description
   kms_key_id              = local.kms_key_arn
