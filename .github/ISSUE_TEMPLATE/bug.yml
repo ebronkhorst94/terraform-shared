@@ -6,7 +6,7 @@ body:
     id: module
     attributes:
       label: Module
-      options: [s3, secret, dynamodb, ecs-service, lambda, static-site, waf, hosted-zone, ctx, other]
+      options: [kms, s3, secret, dynamodb, ecs-service, lambda, static-site, waf, hosted-zone, ctx, other]
     validations:
       required: true
   - type: input

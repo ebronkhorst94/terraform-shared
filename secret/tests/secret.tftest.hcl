@@ -21,14 +21,28 @@ mock_provider "aws" {
   }
 
   override_data {
-    target = data.aws_iam_policy_document.kms
+    target = module.kms[0].data.aws_caller_identity.current
+    values = {
+      account_id = "111111111111"
+    }
+  }
+
+  override_data {
+    target = module.kms[0].data.aws_region.current
+    values = {
+      region = "eu-west-2"
+    }
+  }
+
+  override_data {
+    target = module.kms[0].data.aws_iam_policy_document.main
     values = {
       json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
     }
   }
 
   override_resource {
-    target          = aws_kms_key.main
+    target          = module.kms[0].aws_kms_key.main
     override_during = plan
     values = {
       arn    = "arn:aws:kms:eu-west-2:111111111111:key/00000000-0000-0000-0000-000000000000"
@@ -50,17 +64,17 @@ run "defaults_are_secure" {
   }
 
   assert {
-    condition     = length(aws_kms_key.main) == 1 && aws_kms_key.main[0].enable_key_rotation == true
-    error_message = "A dedicated KMS key with rotation must be created by default."
+    condition     = length(module.kms) == 1
+    error_message = "A dedicated KMS key must be created by default."
   }
 
   assert {
-    condition     = aws_secretsmanager_secret.main.kms_key_id == aws_kms_key.main[0].arn
+    condition     = aws_secretsmanager_secret.main.kms_key_id == module.kms[0].key_arn
     error_message = "The secret must be encrypted with the module's KMS key."
   }
 
   assert {
-    condition     = aws_kms_alias.main[0].name == "alias/secret/example-api-key"
+    condition     = module.kms[0].alias_name == "alias/secret/example-api-key"
     error_message = "Key alias must be alias/secret/<name>."
   }
 
@@ -116,40 +130,93 @@ run "secret_policy_denies_by_default" {
     ])
     error_message = "AllowAdminManage must be scoped to the secret's account."
   }
+
+  assert {
+    condition = toset(local.kms_reader_principal_arns) == toset([
+      "arn:aws:iam::111111111111:role/example-reader",
+      "arn:aws:iam::111111111111:role/example-rotation",
+    ])
+    error_message = "Readers and allowed principals must be the key's decrypt principals."
+  }
 }
 
-run "key_policy_grants_only_named_principals" {
+run "key_policy_denies_by_default" {
   command = plan
 
+  module {
+    source = "../kms"
+  }
+
   variables {
-    reader_principal_arns = ["arn:aws:iam::111111111111:role/example-reader"]
+    name                        = "secret/example-api-key"
+    description                 = "Encrypts the /secret/example-api-key secret"
+    via_services                = ["secretsmanager"]
+    decrypt_principal_arns      = ["arn:aws:iam::111111111111:role/example-reader", "arn:aws:iam::111111111111:role/example-rotation"]
+    allow_cross_account_decrypt = true
   }
 
   assert {
-    condition = alltrue([
-      for s in data.aws_iam_policy_document.kms[0].statement : anytrue([
-        for c in s.condition : c.test == "ArnLike" && c.variable == "aws:PrincipalArn"
-      ])
-    ])
-    error_message = "Every key policy statement must be restricted by aws:PrincipalArn."
+    condition     = aws_kms_key.main.enable_key_rotation == true
+    error_message = "Key rotation must be enabled."
   }
 
   assert {
-    condition = alltrue(flatten([
-      for s in data.aws_iam_policy_document.kms[0].statement : [
-        for p in s.principals : !contains(p.identifiers, "arn:aws:iam::111111111111:root")
-      ]
-    ]))
-    error_message = "The key policy must not delegate to the account root."
+    condition     = aws_kms_alias.main.name == "alias/secret/example-api-key"
+    error_message = "Key alias must be alias/secret/<name>."
   }
 
   assert {
     condition = anytrue([
-      for s in data.aws_iam_policy_document.kms[0].statement : s.sid == "AllowPrincipalDecryptThroughSecretsManager" && toset(s.actions) == toset(["kms:Decrypt", "kms:DescribeKey"]) && anytrue([
-        for c in s.condition : c.test == "StringEquals" && c.variable == "kms:ViaService" && toset(c.values) == toset(["secretsmanager.eu-west-2.amazonaws.com"])
+      for s in data.aws_iam_policy_document.main.statement : s.sid == "DenyUseExceptAllowedPrincipals" && s.effect == "Deny" && contains(s.actions, "kms:Decrypt") && contains(s.actions, "kms:CreateGrant") && anytrue([
+        for c in s.condition : c.test == "ArnNotLike" && c.variable == "aws:PrincipalArn" && toset(c.values) == toset([
+          "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
+          "arn:aws:iam::111111111111:role/example-reader",
+          "arn:aws:iam::111111111111:role/example-rotation",
+        ])
       ])
     ])
-    error_message = "Readers may only Decrypt through Secrets Manager in the key's region."
+    error_message = "DenyUseExceptAllowedPrincipals must deny key use to everyone except admin, readers and allowed principals."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.main.statement : anytrue([
+        for c in s.condition : c.test == "StringEquals" && c.variable == "kms:ViaService" && toset(c.values) == toset(["secretsmanager.eu-west-2.amazonaws.com"])
+      ]) if s.effect != "Deny" && length(setintersection(toset(s.actions), toset(["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey*", "kms:ReEncrypt*", "kms:CreateGrant"]))) > 0
+    ])
+    error_message = "Every key use grant must be limited to Secrets Manager in the key's region."
+  }
+
+  assert {
+    condition = length([
+      for s in data.aws_iam_policy_document.main.statement : s if contains(["AllowAdminUseThroughService", "AllowDecryptThroughService"], s.sid)
+    ]) == 2
+    error_message = "Admin use and reader decrypt grants must both be present."
+  }
+
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.main.statement : s.sid == "AllowAdminManageKey" && !contains(s.actions, "kms:*") && !contains(s.actions, "kms:Decrypt")
+    ])
+    error_message = "Admin key management must not include kms:* or direct Decrypt."
+  }
+
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.main.statement : s.sid == "AllowDecryptThroughService" && toset(s.actions) == toset(["kms:Decrypt", "kms:DescribeKey"]) && !anytrue([
+        for c in s.condition : c.variable == "kms:CallerAccount"
+      ])
+    ])
+    error_message = "Reader decrypt must allow cross-account callers (no kms:CallerAccount condition)."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for s in data.aws_iam_policy_document.main.statement : [
+        for p in s.principals : !contains(p.identifiers, "arn:aws:iam::111111111111:root")
+      ]
+    ]))
+    error_message = "The key policy must not delegate to the account root."
   }
 }
 
@@ -162,8 +229,8 @@ run "no_reader_statements_without_readers" {
   }
 
   assert {
-    condition     = !contains([for s in data.aws_iam_policy_document.kms[0].statement : s.sid], "AllowPrincipalDecryptThroughSecretsManager")
-    error_message = "Key decrypt statement must be absent without readers."
+    condition     = length(local.kms_reader_principal_arns) == 0
+    error_message = "The key must have no decrypt principals without readers."
   }
 }
 
@@ -176,7 +243,7 @@ run "existing_kms_key" {
   }
 
   assert {
-    condition     = length(aws_kms_key.main) == 0 && length(aws_kms_alias.main) == 0
+    condition     = length(module.kms) == 0
     error_message = "No key must be created when create_kms_key is false."
   }
 

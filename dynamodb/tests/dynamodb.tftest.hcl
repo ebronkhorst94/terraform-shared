@@ -14,14 +14,35 @@ mock_provider "aws" {
   }
 
   override_data {
-    target = data.aws_iam_policy_document.kms
+    target = data.aws_iam_policy_document.main
+    values = {
+      json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
+    }
+  }
+
+  override_data {
+    target = module.kms.data.aws_caller_identity.current
+    values = {
+      account_id = "111111111111"
+    }
+  }
+
+  override_data {
+    target = module.kms.data.aws_region.current
+    values = {
+      region = "eu-west-2"
+    }
+  }
+
+  override_data {
+    target = module.kms.data.aws_iam_policy_document.main
     values = {
       json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
     }
   }
 
   override_resource {
-    target          = aws_kms_key.main
+    target          = module.kms.aws_kms_key.main
     override_during = plan
     values = {
       arn    = "arn:aws:kms:eu-west-2:111111111111:key/00000000-0000-0000-0000-000000000000"
@@ -53,17 +74,12 @@ run "defaults_are_secure" {
   }
 
   assert {
-    condition     = aws_dynamodb_table.main.server_side_encryption[0].kms_key_arn == aws_kms_key.main.arn
+    condition     = aws_dynamodb_table.main.server_side_encryption[0].kms_key_arn == module.kms.key_arn
     error_message = "The table must be encrypted with the module's KMS key."
   }
 
   assert {
-    condition     = aws_kms_key.main.enable_key_rotation == true
-    error_message = "Key rotation must be enabled."
-  }
-
-  assert {
-    condition     = aws_kms_alias.main.name == "alias/dynamodb/example-table"
+    condition     = module.kms.alias_name == "alias/dynamodb/example-table"
     error_message = "Key alias must be alias/dynamodb/<name>."
   }
 
@@ -126,14 +142,32 @@ run "table_policy_denies_by_default" {
 run "key_policy_denies_by_default" {
   command = plan
 
+  module {
+    source = "../kms"
+  }
+
   variables {
-    reader_writer_principal_arns = ["arn:aws:iam::111111111111:role/example-app"]
-    stream_reader_principal_arns = ["arn:aws:iam::111111111111:role/example-consumer"]
+    name                   = "dynamodb/example-table"
+    description            = "Encrypts the example-table DynamoDB table"
+    via_services           = ["dynamodb"]
+    user_principal_arns    = ["arn:aws:iam::111111111111:role/example-app"]
+    decrypt_principal_arns = ["arn:aws:iam::111111111111:role/example-consumer"]
+    service_principals     = ["dynamodb.amazonaws.com"]
+  }
+
+  assert {
+    condition     = aws_kms_key.main.enable_key_rotation == true
+    error_message = "Key rotation must be enabled."
+  }
+
+  assert {
+    condition     = aws_kms_alias.main.name == "alias/dynamodb/example-table"
+    error_message = "Key alias must be alias/dynamodb/<name>."
   }
 
   assert {
     condition = anytrue([
-      for s in data.aws_iam_policy_document.kms.statement : s.sid == "DenyUseExceptReaderWriters" && s.effect == "Deny" && contains(s.actions, "kms:Decrypt") && contains(s.actions, "kms:CreateGrant") && anytrue([
+      for s in data.aws_iam_policy_document.main.statement : s.sid == "DenyUseExceptAllowedPrincipals" && s.effect == "Deny" && contains(s.actions, "kms:Decrypt") && contains(s.actions, "kms:CreateGrant") && anytrue([
         for c in s.condition : c.test == "ArnNotLike" && c.variable == "aws:PrincipalArn" && toset(c.values) == toset([
           "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/example-app",
@@ -141,21 +175,46 @@ run "key_policy_denies_by_default" {
         ])
       ])
     ])
-    error_message = "DenyUseExceptReaderWriters must deny key use to everyone except admin, reader/writers and stream readers."
+    error_message = "DenyUseExceptAllowedPrincipals must deny key use to everyone except admin, reader/writers and stream readers."
   }
 
   assert {
     condition = alltrue([
-      for s in data.aws_iam_policy_document.kms.statement : anytrue([
+      for s in data.aws_iam_policy_document.main.statement : anytrue([
         for c in s.condition : c.test == "StringEquals" && c.variable == "kms:ViaService" && toset(c.values) == toset(["dynamodb.eu-west-2.amazonaws.com"])
-      ]) if contains(["AllowAdminUseThroughDynamoDB", "AllowReaderWriterUseThroughDynamoDB", "AllowStreamReaderDecryptThroughDynamoDB"], s.sid)
+      ]) if s.effect != "Deny" && length(setintersection(toset(s.actions), toset(["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey*", "kms:ReEncrypt*", "kms:CreateGrant"]))) > 0
     ])
-    error_message = "Key use grants must be limited to DynamoDB in the key's region."
+    error_message = "Every key use grant must be limited to DynamoDB in the key's region."
+  }
+
+  assert {
+    condition = length([
+      for s in data.aws_iam_policy_document.main.statement : s if contains(["AllowAdminUseThroughService", "AllowUserUseThroughService", "AllowDecryptThroughService"], s.sid)
+    ]) == 3
+    error_message = "Admin, reader/writer and stream reader grants must all be present."
+  }
+
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.main.statement : s.sid == "AllowDecryptThroughService" && toset(s.actions) == toset(["kms:Decrypt", "kms:DescribeKey"]) && anytrue([
+        for c in s.condition : c.test == "StringEquals" && c.variable == "kms:CallerAccount" && toset(c.values) == toset(["111111111111"])
+      ])
+    ])
+    error_message = "Stream reader decrypt must be limited to callers in this account."
+  }
+
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.main.statement : s.sid == "AllowServiceDescribeKey" && alltrue([
+        for p in s.principals : p.type == "Service" && toset(p.identifiers) == toset(["dynamodb.amazonaws.com"])
+      ])
+    ])
+    error_message = "Only dynamodb.amazonaws.com may describe the key as a service principal."
   }
 
   assert {
     condition = alltrue(flatten([
-      for s in data.aws_iam_policy_document.kms.statement : [
+      for s in data.aws_iam_policy_document.main.statement : [
         for p in s.principals : !contains(p.identifiers, "arn:aws:iam::111111111111:root")
       ]
     ]))

@@ -15,10 +15,10 @@ output "stream_arn" {
 
 output "kms_key_arn" {
   description = "ARN of the KMS key encrypting the table"
-  value       = aws_kms_key.main.arn
+  value       = module.kms.key_arn
 }
 
 output "kms_key_alias" {
   description = "Alias name of the KMS key encrypting the table"
-  value       = aws_kms_alias.main.name
+  value       = module.kms.alias_name
 }

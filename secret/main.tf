@@ -7,7 +7,7 @@ locals {
   # and IAM policies can scope with a single /secret/* wildcard
   secret_name = "/secret/${var.name}"
 
-  kms_key_arn = var.create_kms_key ? aws_kms_key.main[0].arn : var.kms_key_arn
+  kms_key_arn = var.create_kms_key ? module.kms[0].key_arn : var.kms_key_arn
 }
 
 resource "aws_secretsmanager_secret" "main" {

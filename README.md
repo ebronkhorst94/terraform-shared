@@ -13,7 +13,7 @@ Secure-by-default Terraform modules for AWS. Each module owns both the resource 
 | ------- | ------------- |
 | Deny by default | Resource policies (S3, Secrets Manager, DynamoDB, KMS) start with an explicit `Deny` for every principal outside an allow-list, so a same-account role with `s3:*` or `kms:*` still gets nothing. See [ADR-0001](docs/adr/0001-deny-by-default-resource-policies.md). |
 | SSO admin exemption | One IAM Identity Center permission set (`admin_role_name`, default `SAML_FullAccess`) is exempt from the deny, so humans can always manage resources and recover from lockout. See [ADR-0002](docs/adr/0002-sso-permission-set-admin-exemption.md). |
-| Per-resource CMKs | Secrets and DynamoDB tables each get their own KMS key with rotation enabled and a key policy that mirrors the resource policy. See [ADR-0003](docs/adr/0003-dedicated-cmk-per-resource.md). |
+| Per-resource CMKs | Secrets and DynamoDB tables each get their own KMS key from the shared `kms` module, with rotation enabled and a deny-by-default key policy scoped to the owning service. See [ADR-0003](docs/adr/0003-dedicated-cmk-per-resource.md) and [ADR-0007](docs/adr/0007-unified-kms-module.md). |
 | TLS only | Buckets deny any request where `aws:SecureTransport` is false. CloudFront redirects HTTP to HTTPS. |
 | Secret values out of band | Terraform manages the secret container and its policy. The real value is written with the AWS CLI and never enters state. See [ADR-0004](docs/adr/0004-secret-values-managed-out-of-band.md). |
 | Private networking | ECS services get no public IP. Their security group rules reference other security groups (load balancer, named connections), never CIDR ranges. |
@@ -23,6 +23,7 @@ Secure-by-default Terraform modules for AWS. Each module owns both the resource 
 | Module | Purpose | Key guarantees |
 | ------ | ------- | -------------- |
 | [`s3`](s3) | Private S3 bucket | Deny-by-default policy, TLS only, public access block, `BucketOwnerEnforced`, SSE-S3 or SSE-KMS |
+| [`kms`](kms) | Customer-managed KMS key | Rotation, deny-by-default key policy, use only through named services, no root delegation |
 | [`secret`](secret) | Secrets Manager secret | Dedicated CMK with rotation, deny-by-default secret and key policies, value set out of band |
 | [`dynamodb`](dynamodb) | On-demand DynamoDB table | Dedicated CMK, deny-by-default table/stream/key policies, PITR, deletion protection |
 | [`ecs-service`](ecs-service) | ECS Fargate service | No public IP, per-service security group, least-privilege execution/task roles, read-only root FS, Service Connect, OTel sidecar |

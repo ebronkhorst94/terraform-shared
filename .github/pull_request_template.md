@@ -4,6 +4,7 @@
 
 ## Modules affected
 
+- [ ] kms
 - [ ] s3
 - [ ] secret
 - [ ] dynamodb

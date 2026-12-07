@@ -12,15 +12,17 @@ First public release.
 
 ### Modules
 
-`s3`, `secret`, `dynamodb`, `ecs-service`, `lambda`, `static-site`, `waf`, `hosted-zone` and `ctx`. See the [README](README.md#modules) for each module's guarantees.
+`kms`, `s3`, `secret`, `dynamodb`, `ecs-service`, `lambda`, `static-site`, `waf`, `hosted-zone` and `ctx`. See the [README](README.md#modules) for each module's guarantees.
 
 ### Changed
 
+- `secret` and `dynamodb` create their keys through the new `kms` module, using `moved` blocks so keys are not replaced. Key policies are updated in place: statement Sids change, `secret` keys gain an explicit deny, and the `secret` admin no longer holds `kms:*` ([ADR-0007](docs/adr/0007-unified-kms-module.md)).
 - The AWS provider constraint in every module changed from the exact pin `6.66.0` to `>= 6.0, < 7.0` ([ADR-0006](docs/adr/0006-provider-version-ranges-in-modules.md)).
 - `ctx` no longer exposes outputs specific to one environment (`telegram_*`, `mt5_*`). Read them through `module.ctx.all.<name>`.
 
 ### Added
 
+- `kms` module: customer-managed key with rotation and a deny-by-default key policy, used only through the services you name.
 - Input validation:
   - `ctx`: `state_bucket` and `state_key`
   - `ecs-service`: `load_balancer.target_group_arn` and `observability.amp_workspace_arn`

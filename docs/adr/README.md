@@ -10,3 +10,4 @@ Records use the [MADR](https://adr.github.io/madr/) format. Add a new record for
 | [0004](0004-secret-values-managed-out-of-band.md) | Secret values managed out of band | Accepted |
 | [0005](0005-monorepo-with-git-ref-pinning.md) | Monorepo consumed by git ref | Accepted |
 | [0006](0006-provider-version-ranges-in-modules.md) | Provider version ranges in modules | Accepted |
+| [0007](0007-unified-kms-module.md) | Unified KMS module | Accepted |

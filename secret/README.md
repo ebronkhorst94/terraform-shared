@@ -24,13 +24,13 @@ There is no TLS-only statement — the Secrets Manager API is HTTPS-only.
 
 ## Encryption
 
-By default (`create_kms_key = true`) each secret gets its own customer-managed key, aliased `alias/secret/<name>` (characters outside `[a-zA-Z0-9/_-]` become `-`), with annual rotation. The key policy mirrors the secret policy:
+By default (`create_kms_key = true`) each secret gets its own customer-managed key from the shared [`kms`](../kms) module, aliased `alias/secret/<name>` (characters outside `[a-zA-Z0-9/_-]` become `-`), with annual rotation. The key policy mirrors the secret policy:
 
 | Principal | Key access |
 | --------- | ---------- |
-| `AWSReservedSSO_<admin_role_name>_*` role | `kms:*` — manages the key and writes secret values |
-| `reader_principal_arns` and `allowed_principal_arns` | `kms:Decrypt` and `kms:DescribeKey`, only through Secrets Manager in the key's region |
-| Everyone else, including the account root | Nothing |
+| `AWSReservedSSO_<admin_role_name>_*` role | Key administration (policy, rotation, aliases, tags, enable/disable, deletion). `Decrypt`, `Encrypt`, `GenerateDataKey*`, `ReEncrypt*`, `DescribeKey` and `CreateGrant` only through Secrets Manager in the key's region, which is how it writes secret values. |
+| `reader_principal_arns` and `allowed_principal_arns` | `kms:Decrypt` and `kms:DescribeKey`, only through Secrets Manager in the key's region, from any account |
+| Everyone else, including the account root | Nothing; cryptographic use and `CreateGrant` are explicitly denied. |
 
 There is no account-root delegation, so IAM identity policies cannot widen access to the key. Readers need no `kms:Decrypt` in their own policies. Cross-account readers work with the created key.
 
@@ -95,21 +95,19 @@ module "example_api_key" {
 
 ## Modules
 
-No modules.
+| Name | Source | Version |
+| ---- | ------ | ------- |
+| kms | ../kms | n/a |
 
 ## Resources
 
 | Name | Type |
 | ---- | ---- |
-| [aws_kms_alias.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
-| [aws_kms_key.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
 | [aws_secretsmanager_secret.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret) | resource |
 | [aws_secretsmanager_secret_policy.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret_policy) | resource |
 | [aws_secretsmanager_secret_version.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret_version) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
-| [aws_iam_policy_document.kms](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
-| [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
 
 ## Inputs
 

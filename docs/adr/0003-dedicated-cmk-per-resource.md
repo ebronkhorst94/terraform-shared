@@ -23,7 +23,7 @@ Secrets and DynamoDB tables hold the most sensitive data the modules manage. AWS
 
 ## Decision outcome
 
-Chosen option: **3**. `secret` and `dynamodb` each create a key (`alias/secret/<name>`, `alias/dynamodb/<name>`) with annual rotation. The key policy grants:
+Chosen option: **3**. `secret` and `dynamodb` each create a key through the shared [`kms`](../../kms) module ([ADR-0007](0007-unified-kms-module.md)) (`alias/secret/<name>`, `alias/dynamodb/<name>`) with annual rotation. The key policy grants:
 
 * the admin permission set `kms:*` (key management);
 * readers and writers only the key-use actions they need (decrypt, and for writers data-key generation), and only through the owning service (`kms:ViaService`) in the caller's account;
