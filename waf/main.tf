@@ -13,6 +13,7 @@ locals {
 }
 
 resource "aws_wafv2_web_acl" "main" {
+  #checkov:skip=CKV_AWS_192:Managed rule groups are opt-in; Log4j coverage belongs to AWSManagedRulesKnownBadInputsRuleSet, out of this module's scope
   name  = local.name
   scope = "REGIONAL"
 

@@ -55,6 +55,11 @@ variable "load_balancer" {
     security_group_id = string
   })
   default = null
+
+  validation {
+    condition     = var.load_balancer == null || try(can(regex("^arn:aws[a-z-]*:elasticloadbalancing:[a-z0-9-]+:[0-9]{12}:targetgroup/", var.load_balancer.target_group_arn)), false)
+    error_message = "load_balancer.target_group_arn must be an ELB target group ARN."
+  }
 }
 
 variable "image" {
@@ -207,6 +212,11 @@ variable "observability" {
   validation {
     condition     = var.observability == null || try(can(regex("@sha256:", var.observability.collector_image)), false)
     error_message = "observability.collector_image must be pinned to an image digest."
+  }
+
+  validation {
+    condition     = var.observability == null || try(can(regex("^arn:aws[a-z-]*:aps:[a-z0-9-]+:[0-9]{12}:workspace/", var.observability.amp_workspace_arn)), false)
+    error_message = "observability.amp_workspace_arn must be an Amazon Managed Service for Prometheus workspace ARN."
   }
 }
 

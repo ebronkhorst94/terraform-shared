@@ -38,3 +38,62 @@ module "waf" {
   redacted_headers      = ["X-Example-Signature"]
 }
 ```
+
+A runnable example lives in [examples/waf](../examples/waf).
+
+## Reference
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+| ---- | ------- |
+| terraform | >= 1.15.5 |
+| aws | >= 6.0, < 7.0 |
+
+## Providers
+
+| Name | Version |
+| ---- | ------- |
+| aws | 6.75.0 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [aws_cloudwatch_log_group.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_cloudwatch_log_resource_policy.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_resource_policy) | resource |
+| [aws_wafv2_web_acl.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/wafv2_web_acl) | resource |
+| [aws_wafv2_web_acl_association.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/wafv2_web_acl_association) | resource |
+| [aws_wafv2_web_acl_logging_configuration.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/wafv2_web_acl_logging_configuration) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
+| [aws_iam_policy_document.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| environment | Deployment environment, suffixed to resource names. | `string` | n/a | yes |
+| name | Service name used as the resource name prefix. | `string` | n/a | yes |
+| enable\_common\_rule\_set | Adds AWSManagedRulesCommonRuleSet. Its body and size rules reject large form posts and websocket upgrades, so enable it deliberately with measured exclusions. | `bool` | `false` | no |
+| log\_retention\_days | Retention of the WAF log group. | `number` | `30` | no |
+| protected\_path\_prefix | Path prefix the rate limit and header rules are scoped to. Requests outside it are not evaluated. | `string` | `"/"` | no |
+| rate\_limit | Requests per five-minute window from one IP before it is blocked. | `number` | `1000` | no |
+| redacted\_headers | Additional headers redacted from the WAF logs, on top of authorization and cookie which are always redacted. | `list(string)` | `[]` | no |
+| required\_header | Header that must be present on requests under the protected path prefix. Null disables the rule. Presence only, the value is not inspected. | `string` | `null` | no |
+| resource\_arns | Regional resource ARNs the web ACL is associated with, keyed by name. | `map(string)` | `{}` | no |
+| tags | Tags applied to all resources. | `map(string)` | `{}` | no |
+
+## Outputs
+
+| Name | Description |
+| ---- | ----------- |
+| log\_group\_name | Name of the log group WAF delivers request logs to |
+| web\_acl\_arn | ARN of the web ACL, for association with additional resources |
+| web\_acl\_id | ID of the web ACL |
+<!-- END_TF_DOCS -->

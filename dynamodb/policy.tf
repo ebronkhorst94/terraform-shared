@@ -147,6 +147,7 @@ data "aws_iam_policy_document" "main" {
 }
 
 data "aws_iam_policy_document" "kms" {
+  #checkov:skip=CKV_AWS_356:Key policy; Resource * refers to the key the policy is attached to
   statement {
     sid       = "AllowAdminManageKey"
     actions   = local.kms_admin_actions

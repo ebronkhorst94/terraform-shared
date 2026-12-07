@@ -28,6 +28,8 @@ resource "aws_s3_bucket_public_access_block" "main" {
   restrict_public_buckets = true
 }
 
+# Public site content served via CloudFront OAC; SSE-KMS would need a CloudFront key grant for no confidentiality gain
+#trivy:ignore:AWS-0132
 resource "aws_s3_bucket_server_side_encryption_configuration" "main" {
   bucket = aws_s3_bucket.main.id
 

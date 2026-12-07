@@ -41,6 +41,8 @@ resource "aws_iam_role_policy" "application" {
 
 # ENI management actions do not support resource-level permissions
 data "aws_iam_policy_document" "vpc" {
+  #checkov:skip=CKV_AWS_111:EC2 ENI actions required for VPC attachment do not support resource-level permissions
+  #checkov:skip=CKV_AWS_356:EC2 ENI actions required for VPC attachment do not support resource-level permissions
   count = var.vpc_config != null ? 1 : 0
 
   statement {

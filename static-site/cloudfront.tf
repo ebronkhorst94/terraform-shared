@@ -20,7 +20,13 @@ resource "aws_cloudfront_function" "main" {
   code    = templatefile("${path.module}/functions/viewer-request.js", { domain_name = var.domain_name })
 }
 
+# Static content from a private origin; a CloudFront web ACL is optional per site and adds cost
+#trivy:ignore:AWS-0011
 resource "aws_cloudfront_distribution" "main" {
+  #checkov:skip=CKV_AWS_68:Static content from a private origin; a CloudFront web ACL is optional per site and adds cost
+  #checkov:skip=CKV_AWS_86:Access logging needs a log bucket outside this module's scope
+  #checkov:skip=CKV_AWS_310:Single S3 origin; S3 durability makes origin failover unnecessary
+  #checkov:skip=CKV_AWS_374:Public website; geo restriction is not applicable by default
   enabled             = true
   is_ipv6_enabled     = true
   http_version        = "http2and3"

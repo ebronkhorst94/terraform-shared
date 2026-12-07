@@ -19,6 +19,10 @@ The resource policy only denies. Grants come from identity policies.
 
 Every request over plain HTTP is denied.
 
+### Admin principal
+
+`admin_role_name` is the name of an IAM Identity Center permission set, default `SAML_FullAccess`. The module matches it as the role ARN pattern `arn:aws:iam::<account_id>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<admin_role_name>_*` and exempts that role from every deny on the table, its stream and its key. Consumers that do not use a `SAML_FullAccess` permission set must set `admin_role_name` to their own admin permission set (and list any CI deploy roles in `admin_principal_arns`), or the deploy role is locked out. The rationale is recorded in ADR [`docs/adr/0002-sso-permission-set-admin-exemption.md`](../docs/adr/0002-sso-permission-set-admin-exemption.md).
+
 ### Stream
 
 With `stream_view_type` set, the stream gets its own deny-only resource policy:
@@ -61,6 +65,8 @@ There is no account-root delegation, so IAM identity policies cannot widen acces
 
 ## Example
 
+A runnable example lives in [examples/dynamodb](../examples/dynamodb).
+
 ```hcl
 module "orders_table" {
   source = "git::https://github.com/ebronkhorst94/terraform-shared.git//dynamodb?ref=v0.6.0"
@@ -74,31 +80,67 @@ module "orders_table" {
 }
 ```
 
+## Reference
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+| ---- | ------- |
+| terraform | >= 1.15.5 |
+| aws | >= 6.0, < 7.0 |
+
+## Providers
+
+| Name | Version |
+| ---- | ------- |
+| aws | 6.75.0 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [aws_dynamodb_resource_policy.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/dynamodb_resource_policy) | resource |
+| [aws_dynamodb_resource_policy.stream](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/dynamodb_resource_policy) | resource |
+| [aws_dynamodb_table.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/dynamodb_table) | resource |
+| [aws_kms_alias.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
+| [aws_kms_key.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
+| [aws_iam_policy_document.kms](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.stream](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
+
 ## Inputs
 
-| Name | Type | Default | Description |
-| ---- | ---- | ------- | ----------- |
-| `name` | `string` | n/a | Table name; account-scoped, no suffix added |
-| `hash_key` | `string` | `"pk"` | Partition key attribute |
-| `range_key` | `string` | `"sk"` | Sort key attribute; null for partition-key-only |
-| `attributes` | `list(object({ name = string, type = string }))` | `pk`/`sk` strings | Key attribute definitions (`S`, `N`, `B`) |
-| `reader_writer_principal_arns` | `list(string)` | `[]` | IAM principal ARNs exempt from the data-plane deny and allowed key use through DynamoDB |
-| `admin_role_name` | `string` | `"SAML_FullAccess"` | Identity Center permission set exempt from every deny and managing the key |
-| `admin_principal_arns` | `list(string)` | `[]` | Extra IAM principal ARNs with the admin role's rights (exempt from every deny, key administrators). For CI roles that apply the stack |
-| `point_in_time_recovery` | `bool` | `true` | Enable point-in-time recovery |
-| `deletion_protection` | `bool` | `true` | Enable deletion protection |
-| `stream_view_type` | `string` | `null` | `KEYS_ONLY`, `NEW_IMAGE`, `OLD_IMAGE` or `NEW_AND_OLD_IMAGES`; null disables the stream |
-| `stream_reader_principal_arns` | `list(string)` | `[]` | IAM principal ARNs exempt from the stream-read deny and allowed `Decrypt` through DynamoDB |
-| `ttl_attribute` | `string` | `null` | TTL attribute (epoch seconds); null disables TTL |
-| `kms_deletion_window_days` | `number` | `30` | Deletion window of the key |
-| `tags` | `map(string)` | `{}` | Table and key tags |
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| name | Name of the table. Account-scoped, so no account ID suffix is added. | `string` | n/a | yes |
+| admin\_principal\_arns | Extra IAM principal ARNs (wildcards allowed) with the same rights as the admin role: exempt from every deny and, where the module creates a KMS key, its key administrators. For CI roles that apply the stack. | `list(string)` | `[]` | no |
+| admin\_role\_name | IAM Identity Center permission set name granted management of the table and key and exempt from every deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO\_<name>\_*. | `string` | `"SAML_FullAccess"` | no |
+| attributes | Key attribute definitions. Type is S (string), N (number) or B (binary). Declare only attributes used as table or index keys. | ```list(object({ name = string type = string }))``` | ```[ { "name": "pk", "type": "S" }, { "name": "sk", "type": "S" } ]``` | no |
+| deletion\_protection | Whether deletion protection is enabled. Must be disabled in a separate apply before the table can be destroyed. | `bool` | `true` | no |
+| hash\_key | Partition key attribute name. Must be declared in attributes. | `string` | `"pk"` | no |
+| kms\_deletion\_window\_days | Days KMS waits before deleting the key after it is destroyed. | `number` | `30` | no |
+| point\_in\_time\_recovery | Whether point-in-time recovery is enabled. | `bool` | `true` | no |
+| range\_key | Sort key attribute name. Must be declared in attributes. Null creates a partition-key-only table. | `string` | `"sk"` | no |
+| reader\_writer\_principal\_arns | IAM principal ARNs (wildcards allowed) exempt from the data-plane deny and granted use of the key through DynamoDB. Table permissions still come from their identity policies. | `list(string)` | `[]` | no |
+| stream\_reader\_principal\_arns | IAM principal ARNs (wildcards allowed) exempt from the stream-read deny and granted Decrypt on the key through DynamoDB. Stream permissions still come from their identity policies. | `list(string)` | `[]` | no |
+| stream\_view\_type | Stream view type: KEYS\_ONLY, NEW\_IMAGE, OLD\_IMAGE or NEW\_AND\_OLD\_IMAGES. Null disables the stream. | `string` | `null` | no |
+| tags | Tags applied to the table and key. | `map(string)` | `{}` | no |
+| ttl\_attribute | Attribute holding the item expiry as epoch seconds. Null disables TTL. | `string` | `null` | no |
 
 ## Outputs
 
 | Name | Description |
 | ---- | ----------- |
-| `table_name` | Table name |
-| `table_arn` | Table ARN |
-| `stream_arn` | Stream ARN; null when the stream is disabled |
-| `kms_key_arn` | ARN of the encrypting key |
-| `kms_key_alias` | Alias name of the encrypting key |
+| kms\_key\_alias | Alias name of the KMS key encrypting the table |
+| kms\_key\_arn | ARN of the KMS key encrypting the table |
+| stream\_arn | ARN of the table's stream; null when streams are disabled |
+| table\_arn | ARN of the table |
+| table\_name | Name of the table |
+<!-- END_TF_DOCS -->

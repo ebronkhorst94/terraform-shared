@@ -3,6 +3,10 @@ locals {
 }
 
 resource "aws_lambda_function" "main" {
+  #checkov:skip=CKV_AWS_116:DLQ applies only to async invocation; failure destinations are configured by the caller
+  #checkov:skip=CKV_AWS_173:Environment variables use the Lambda service key; secrets are read from Secrets Manager, not env
+  #checkov:skip=CKV_AWS_272:Code signing depends on the consumer's build pipeline and signing profile
+  #checkov:skip=CKV_AWS_50:X-Ray tracing is a consumer choice with per-trace cost
   function_name = local.function_name
   description   = var.description
   role          = aws_iam_role.main.arn
