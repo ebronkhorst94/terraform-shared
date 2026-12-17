@@ -66,7 +66,7 @@ A runnable example lives in [examples/secret.tf](../examples/secret.tf).
 
 ```hcl
 module "example_api_key" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//secret?ref=v0.1.0"
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//secret?ref=v0.1.1"
 
   name        = "example-api-key"
   description = "Example third-party API key"

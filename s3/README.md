@@ -67,7 +67,7 @@ data "aws_iam_policy_document" "flow_logs" {
 }
 
 module "flow_logs_bucket" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//s3?ref=v0.1.0"
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//s3?ref=v0.1.1"
 
   name            = "example-staging-vpc-flow-logs"
   policy_json     = data.aws_iam_policy_document.flow_logs.json

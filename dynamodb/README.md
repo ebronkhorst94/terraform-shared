@@ -69,7 +69,7 @@ A runnable example lives in [examples/dynamodb.tf](../examples/dynamodb.tf).
 
 ```hcl
 module "orders_table" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//dynamodb?ref=v0.1.0"
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//dynamodb?ref=v0.1.1"
 
   name          = "example-orders"
   ttl_attribute = "expires_at"

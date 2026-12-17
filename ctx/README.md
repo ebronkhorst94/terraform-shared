@@ -14,7 +14,7 @@ If your foundation state lives elsewhere, override the bucket and key:
 
 ```hcl
 module "ctx" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//ctx?ref=v0.1.0"
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//ctx?ref=v0.1.1"
 
   state_bucket = "example-terraform-state"
   state_key    = "foundation/terraform.tfstate"
@@ -34,7 +34,7 @@ A runnable example lives in [examples/ctx.tf](../examples/ctx.tf).
 
 ```hcl
 module "ctx" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//ctx?ref=v0.1.0"
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//ctx?ref=v0.1.1"
 }
 
 resource "aws_lb_listener" "main" {

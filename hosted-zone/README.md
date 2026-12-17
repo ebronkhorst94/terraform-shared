@@ -6,7 +6,7 @@ Public Route53 hosted zone.
 
 ```hcl
 module "zone" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//hosted-zone?ref=v0.1.0"
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//hosted-zone?ref=v0.1.1"
 
   name = "example.com"
 }
