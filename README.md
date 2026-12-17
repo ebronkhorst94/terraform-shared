@@ -45,7 +45,7 @@ Pin a release tag:
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//s3?ref=v0.1.0"
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//s3?ref=v0.1.1"
 
   name = "example-artifacts"
 }

@@ -26,7 +26,7 @@ Authorization and cookie headers are always redacted from WAF logs. `redacted_he
 
 ```hcl
 module "waf" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//waf?ref=v0.1.0"
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//waf?ref=v0.1.1"
 
   name        = "example"
   environment = "staging"

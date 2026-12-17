@@ -11,7 +11,7 @@ provider "aws" {
 }
 
 module "site" {
-  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//static-site?ref=v0.1.0"
+  source = "git::https://github.com/ebronkhorst94/terraform-shared.git//static-site?ref=v0.1.1"
 
   providers = {
     aws           = aws
