@@ -15,7 +15,7 @@ variable "policy_json" {
 }
 
 variable "admin_role_name" {
-  description = "IAM Identity Center permission set name granted admin read/write and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<name>_*."
+  description = "IAM Identity Center permission set name granted admin read/write and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_<name>_*, with or without a region segment before the role name."
   type        = string
   default     = "SAML_FullAccess"
 

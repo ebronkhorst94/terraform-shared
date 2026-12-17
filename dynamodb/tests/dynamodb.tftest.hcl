@@ -94,8 +94,11 @@ run "defaults_are_secure" {
   }
 
   assert {
-    condition     = local.admin_role_arn_pattern == "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*"
-    error_message = "Admin pattern must match the default SAML_FullAccess permission set."
+    condition = toset(local.admin_role_arn_patterns) == toset([
+      "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
+      "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
+    ])
+    error_message = "Admin patterns must match the default SAML_FullAccess permission set, with and without a region in the role path."
   }
 }
 
@@ -110,6 +113,7 @@ run "table_policy_denies_by_default" {
     condition = anytrue([
       for s in data.aws_iam_policy_document.main.statement : s.sid == "DenyDataPlaneExceptReaderWriters" && s.effect == "Deny" && contains(s.actions, "dynamodb:GetItem") && contains(s.actions, "dynamodb:Scan") && anytrue([
         for c in s.condition : c.test == "ArnNotLike" && c.variable == "aws:PrincipalArn" && toset(c.values) == toset([
+          "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/example-app",
         ])
@@ -122,6 +126,7 @@ run "table_policy_denies_by_default" {
     condition = anytrue([
       for s in data.aws_iam_policy_document.main.statement : s.sid == "DenyManagementExceptAdmin" && s.effect == "Deny" && contains(s.actions, "dynamodb:DeleteTable") && contains(s.actions, "dynamodb:PutResourcePolicy") && anytrue([
         for c in s.condition : c.test == "ArnNotLike" && c.variable == "aws:PrincipalArn" && toset(c.values) == toset([
+          "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
         ])
       ])
@@ -169,6 +174,7 @@ run "key_policy_denies_by_default" {
     condition = anytrue([
       for s in data.aws_iam_policy_document.main.statement : s.sid == "DenyUseExceptAllowedPrincipals" && s.effect == "Deny" && contains(s.actions, "kms:Decrypt") && contains(s.actions, "kms:CreateGrant") && anytrue([
         for c in s.condition : c.test == "ArnNotLike" && c.variable == "aws:PrincipalArn" && toset(c.values) == toset([
+          "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/example-app",
           "arn:aws:iam::111111111111:role/example-consumer",
@@ -244,6 +250,7 @@ run "stream_policy" {
     condition = anytrue([
       for s in data.aws_iam_policy_document.stream[0].statement : s.sid == "DenyReadExceptStreamReaders" && s.effect == "Deny" && toset(s.actions) == toset(["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"]) && anytrue([
         for c in s.condition : c.test == "ArnNotLike" && c.variable == "aws:PrincipalArn" && toset(c.values) == toset([
+          "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/example-consumer",
         ])

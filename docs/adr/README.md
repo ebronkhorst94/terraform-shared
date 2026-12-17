@@ -11,3 +11,4 @@ Records use the [MADR](https://adr.github.io/madr/) format. Add a new record for
 | [0005](0005-monorepo-with-git-ref-pinning.md) | Monorepo consumed by git ref | Accepted |
 | [0006](0006-provider-version-ranges-in-modules.md) | Provider version ranges in modules | Accepted |
 | [0007](0007-unified-kms-module.md) | Unified KMS module | Accepted |
+| [0008](0008-match-sso-role-paths-without-region.md) | Match SSO role paths without a region | Accepted |

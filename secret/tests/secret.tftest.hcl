@@ -89,8 +89,11 @@ run "defaults_are_secure" {
   }
 
   assert {
-    condition     = local.admin_role_arn_pattern == "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*"
-    error_message = "Admin pattern must match the default SAML_FullAccess permission set."
+    condition = toset(local.admin_role_arn_patterns) == toset([
+      "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
+      "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
+    ])
+    error_message = "Admin patterns must match the default SAML_FullAccess permission set, with and without a region in the role path."
   }
 }
 
@@ -106,6 +109,7 @@ run "secret_policy_denies_by_default" {
     condition = anytrue([
       for s in data.aws_iam_policy_document.main.statement : s.sid == "DenyAllExceptAllowedPrincipals" && s.effect == "Deny" && contains(s.actions, "secretsmanager:*") && anytrue([
         for c in s.condition : c.test == "ArnNotLike" && c.variable == "aws:PrincipalArn" && toset(c.values) == toset([
+          "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/example-reader",
           "arn:aws:iam::111111111111:role/example-rotation",
@@ -169,6 +173,7 @@ run "key_policy_denies_by_default" {
     condition = anytrue([
       for s in data.aws_iam_policy_document.main.statement : s.sid == "DenyUseExceptAllowedPrincipals" && s.effect == "Deny" && contains(s.actions, "kms:Decrypt") && contains(s.actions, "kms:CreateGrant") && anytrue([
         for c in s.condition : c.test == "ArnNotLike" && c.variable == "aws:PrincipalArn" && toset(c.values) == toset([
+          "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/example-reader",
           "arn:aws:iam::111111111111:role/example-rotation",

@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+### Fixed
+
+- `s3`, `kms`, `secret` and `dynamodb` now exempt the admin permission set when IAM Identity Center runs in `us-east-1`, where role paths have no region segment. Existing consumers see an in-place policy update ([ADR-0008](docs/adr/0008-match-sso-role-paths-without-region.md)).
+
 ## [0.1.0] - 2026-12-07
 
 Initial release.

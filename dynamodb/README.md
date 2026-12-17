@@ -21,7 +21,7 @@ Every request over plain HTTP is denied.
 
 ### Admin principal
 
-`admin_role_name` is the name of an IAM Identity Center permission set, default `SAML_FullAccess`. The module matches it as the role ARN pattern `arn:aws:iam::<account_id>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<admin_role_name>_*` and exempts that role from every deny on the table, its stream and its key. Consumers that do not use a `SAML_FullAccess` permission set must set `admin_role_name` to their own admin permission set (and list any CI deploy roles in `admin_principal_arns`), or the deploy role is locked out. The rationale is recorded in ADR [`docs/adr/0002-sso-permission-set-admin-exemption.md`](../docs/adr/0002-sso-permission-set-admin-exemption.md).
+`admin_role_name` is the name of an IAM Identity Center permission set, default `SAML_FullAccess`. The module matches it as the role ARN pattern `arn:aws:iam::<account_id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_<admin_role_name>_*` (and the same path with a region segment, see [ADR-0008](../docs/adr/0008-match-sso-role-paths-without-region.md)) and exempts that role from every deny on the table, its stream and its key. Consumers that do not use a `SAML_FullAccess` permission set must set `admin_role_name` to their own admin permission set (and list any CI deploy roles in `admin_principal_arns`), or the deploy role is locked out. The rationale is recorded in ADR [`docs/adr/0002-sso-permission-set-admin-exemption.md`](../docs/adr/0002-sso-permission-set-admin-exemption.md).
 
 ### Stream
 
@@ -119,7 +119,7 @@ module "orders_table" {
 | ---- | ----------- | ---- | ------- | :------: |
 | name | Name of the table. Account-scoped, so no account ID suffix is added. | `string` | n/a | yes |
 | admin\_principal\_arns | Extra IAM principal ARNs (wildcards allowed) with the same rights as the admin role: exempt from every deny and, where the module creates a KMS key, its key administrators. For CI roles that apply the stack. | `list(string)` | `[]` | no |
-| admin\_role\_name | IAM Identity Center permission set name granted management of the table and key and exempt from every deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO\_<name>\_*. | `string` | `"SAML_FullAccess"` | no |
+| admin\_role\_name | IAM Identity Center permission set name granted management of the table and key and exempt from every deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO\_<name>\_*, with or without a region segment before the role name. | `string` | `"SAML_FullAccess"` | no |
 | attributes | Key attribute definitions. Type is S (string), N (number) or B (binary). Declare only attributes used as table or index keys. | ```list(object({ name = string type = string }))``` | ```[ { "name": "pk", "type": "S" }, { "name": "sk", "type": "S" } ]``` | no |
 | deletion\_protection | Whether deletion protection is enabled. Must be disabled in a separate apply before the table can be destroyed. | `bool` | `true` | no |
 | hash\_key | Partition key attribute name. Must be declared in attributes. | `string` | `"pk"` | no |

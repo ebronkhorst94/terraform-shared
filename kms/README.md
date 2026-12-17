@@ -16,7 +16,7 @@ No statement grants `kms:*`, and the account root is not delegated, so IAM ident
 
 ### Admin principal
 
-`admin_role_name` is the name of an IAM Identity Center permission set. The module matches its roles with `arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<admin_role_name>_*`. The default is `SAML_FullAccess`. If your admin permission set has a different name, you must override it; otherwise nobody can manage the key. See [ADR-0002](../docs/adr/0002-sso-permission-set-admin-exemption.md).
+`admin_role_name` is the name of an IAM Identity Center permission set. The module matches its roles with `arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_<admin_role_name>_*` (and the same path with a region segment, see [ADR-0008](../docs/adr/0008-match-sso-role-paths-without-region.md)). The default is `SAML_FullAccess`. If your admin permission set has a different name, you must override it; otherwise nobody can manage the key. See [ADR-0002](../docs/adr/0002-sso-permission-set-admin-exemption.md).
 
 ## Caveats
 
@@ -78,7 +78,7 @@ No modules.
 | name | Alias name without the alias/ prefix, e.g. "secret/example-app". Creates alias/<name>. | `string` | n/a | yes |
 | via\_services | AWS service prefixes (e.g. "secretsmanager", "dynamodb", "s3") through which the key may be used. Grants are limited to kms:ViaService <service>.<region>.amazonaws.com. | `list(string)` | n/a | yes |
 | admin\_principal\_arns | Extra IAM principal ARNs (wildcards allowed) with the same rights as the admin role. For CI roles that apply the stack. | `list(string)` | `[]` | no |
-| admin\_role\_name | IAM Identity Center permission set name that administers the key and may use it through via\_services. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO\_<name>\_*. | `string` | `"SAML_FullAccess"` | no |
+| admin\_role\_name | IAM Identity Center permission set name that administers the key and may use it through via\_services. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO\_<name>\_*, with or without a region segment before the role name. | `string` | `"SAML_FullAccess"` | no |
 | allow\_cross\_account\_decrypt | Allow decrypt\_principal\_arns in other accounts. When false, decrypt is limited to callers in this account. | `bool` | `false` | no |
 | decrypt\_principal\_arns | IAM principal ARNs (wildcards allowed) granted decrypt and DescribeKey only, through via\_services. | `list(string)` | `[]` | no |
 | deletion\_window\_in\_days | Days KMS waits before deleting the key after it is destroyed. | `number` | `30` | no |
