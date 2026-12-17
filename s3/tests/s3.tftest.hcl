@@ -72,6 +72,7 @@ run "bucket_policy_denies_by_default" {
     condition = anytrue([
       for s in data.aws_iam_policy_document.main.statement : s.sid == "DenyAllExceptAllowedPrincipals" && s.effect == "Deny" && contains(s.actions, "s3:*") && anytrue([
         for c in s.condition : c.test == "ArnNotLike" && c.variable == "aws:PrincipalArn" && toset(c.values) == toset([
+          "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
           "arn:aws:iam::111111111111:role/example-ci",
           "arn:aws:iam::111111111111:role/example-reader",
@@ -108,8 +109,11 @@ run "custom_admin_role_name" {
   }
 
   assert {
-    condition     = local.admin_role_arn_pattern == "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_ExampleAdmin_*"
-    error_message = "Admin pattern must follow admin_role_name."
+    condition = toset(local.admin_role_arn_patterns) == toset([
+      "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_ExampleAdmin_*",
+      "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_ExampleAdmin_*",
+    ])
+    error_message = "Admin patterns must follow admin_role_name."
   }
 }
 

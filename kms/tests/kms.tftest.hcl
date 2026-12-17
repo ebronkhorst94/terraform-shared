@@ -63,8 +63,11 @@ run "defaults_are_secure" {
       for s in data.aws_iam_policy_document.main.statement : [
         for c in s.condition : c.values if c.variable == "aws:PrincipalArn"
       ][0] if s.sid == "AllowAdminManageKey"
-    ])) == toset(["arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*"])
-    error_message = "Admin must be the SSO permission set pattern in this account"
+      ])) == toset([
+      "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
+      "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
+    ])
+    error_message = "Admin must be the SSO permission set in this account, with and without a region in the role path"
   }
 
   assert {
@@ -128,6 +131,7 @@ run "grants_are_scoped_and_denied_otherwise" {
         for c in s.condition : c.values if c.variable == "aws:PrincipalArn"
       ][0] if s.sid == "DenyUseExceptAllowedPrincipals"
       ])) == toset([
+      "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_SAML_FullAccess_*",
       "arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SAML_FullAccess_*",
       "arn:aws:iam::111111111111:role/example-app",
       "arn:aws:iam::111111111111:role/example-stream-reader",

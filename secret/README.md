@@ -20,7 +20,7 @@ There is no TLS-only statement — the Secrets Manager API is HTTPS-only.
 
 ### Admin principal
 
-`admin_role_name` is the name of an IAM Identity Center permission set, default `SAML_FullAccess`. The module matches it as the role ARN pattern `arn:aws:iam::<account_id>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<admin_role_name>_*` and exempts that role from every deny on the secret and its key policy. Consumers that do not use a `SAML_FullAccess` permission set must set `admin_role_name` to their own admin permission set (and list any CI deploy roles in `admin_principal_arns`), or the deploy role is locked out. The rationale is recorded in ADR [`docs/adr/0002-sso-permission-set-admin-exemption.md`](../docs/adr/0002-sso-permission-set-admin-exemption.md).
+`admin_role_name` is the name of an IAM Identity Center permission set, default `SAML_FullAccess`. The module matches it as the role ARN pattern `arn:aws:iam::<account_id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_<admin_role_name>_*` (and the same path with a region segment, see [ADR-0008](../docs/adr/0008-match-sso-role-paths-without-region.md)) and exempts that role from every deny on the secret and its key policy. Consumers that do not use a `SAML_FullAccess` permission set must set `admin_role_name` to their own admin permission set (and list any CI deploy roles in `admin_principal_arns`), or the deploy role is locked out. The rationale is recorded in ADR [`docs/adr/0002-sso-permission-set-admin-exemption.md`](../docs/adr/0002-sso-permission-set-admin-exemption.md).
 
 ## Encryption
 
@@ -115,7 +115,7 @@ module "example_api_key" {
 | ---- | ----------- | ---- | ------- | :------: |
 | name | Name of the secret, without the /secret/ prefix the module adds. Account-scoped, so no account ID suffix is added. | `string` | n/a | yes |
 | admin\_principal\_arns | Extra IAM principal ARNs (wildcards allowed) with the same rights as the admin role: exempt from every deny and, where the module creates a KMS key, its key administrators. For CI roles that apply the stack. | `list(string)` | `[]` | no |
-| admin\_role\_name | IAM Identity Center permission set name granted full management of the secret and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO\_<name>\_*. | `string` | `"SAML_FullAccess"` | no |
+| admin\_role\_name | IAM Identity Center permission set name granted full management of the secret and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO\_<name>\_*, with or without a region segment before the role name. | `string` | `"SAML_FullAccess"` | no |
 | allowed\_principal\_arns | IAM principal ARNs (wildcards allowed) exempt from the deny-all statement but granted nothing by the module. Must cover every IAM principal granted access in policy\_json. AWS service principals need no entry. | `list(string)` | `[]` | no |
 | create\_kms\_key | Create a dedicated customer-managed KMS key for the secret, manageable only by the admin role and decryptable only by reader\_principal\_arns and allowed\_principal\_arns through Secrets Manager. False uses kms\_key\_arn. | `bool` | `true` | no |
 | description | Description of the secret. | `string` | `null` | no |

@@ -1,6 +1,9 @@
 locals {
-  admin_role_arn_pattern = "arn:aws:iam::${local.account_id}:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_${var.admin_role_name}_*"
-  admin_principal_arns   = concat([local.admin_role_arn_pattern], var.admin_principal_arns)
+  admin_role_arn_patterns = [
+    "arn:aws:iam::${local.account_id}:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_${var.admin_role_name}_*",
+    "arn:aws:iam::${local.account_id}:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_${var.admin_role_name}_*",
+  ]
+  admin_principal_arns = concat(local.admin_role_arn_patterns, var.admin_principal_arns)
 
   exempt_principal_arns = concat(
     local.admin_principal_arns,

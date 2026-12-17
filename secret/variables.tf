@@ -36,7 +36,7 @@ variable "reader_principal_arns" {
 }
 
 variable "admin_role_name" {
-  description = "IAM Identity Center permission set name granted full management of the secret and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<name>_*."
+  description = "IAM Identity Center permission set name granted full management of the secret and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_<name>_*, with or without a region segment before the role name."
   type        = string
   default     = "SAML_FullAccess"
 

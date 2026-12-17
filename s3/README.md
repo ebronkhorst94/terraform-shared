@@ -15,7 +15,7 @@ Always enforced: TLS-only access, public access block, `BucketOwnerEnforced`, SS
 
 ### Admin principal
 
-`admin_role_name` is the name of an IAM Identity Center permission set, default `SAML_FullAccess`. The module matches it as the role ARN pattern `arn:aws:iam::<account_id>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<admin_role_name>_*` and exempts that role from every deny on the bucket. Consumers that do not use a `SAML_FullAccess` permission set must set `admin_role_name` to their own admin permission set (and list any CI deploy roles in `admin_principal_arns`), or the deploy role is locked out. The rationale is recorded in ADR [`docs/adr/0002-sso-permission-set-admin-exemption.md`](../docs/adr/0002-sso-permission-set-admin-exemption.md).
+`admin_role_name` is the name of an IAM Identity Center permission set, default `SAML_FullAccess`. The module matches it as the role ARN pattern `arn:aws:iam::<account_id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_<admin_role_name>_*` (and the same path with a region segment, see [ADR-0008](../docs/adr/0008-match-sso-role-paths-without-region.md)) and exempts that role from every deny on the bucket. Consumers that do not use a `SAML_FullAccess` permission set must set `admin_role_name` to their own admin permission set (and list any CI deploy roles in `admin_principal_arns`), or the deploy role is locked out. The rationale is recorded in ADR [`docs/adr/0002-sso-permission-set-admin-exemption.md`](../docs/adr/0002-sso-permission-set-admin-exemption.md).
 
 ## Caveats
 
@@ -116,7 +116,7 @@ No modules.
 | ---- | ----------- | ---- | ------- | :------: |
 | name | Base bucket name. The account ID is appended: "<name>-<account\_id>". | `string` | n/a | yes |
 | admin\_principal\_arns | Extra IAM principal ARNs (wildcards allowed) with the same rights as the admin role: exempt from every deny and, where the module creates a KMS key, its key administrators. For CI roles that apply the stack. | `list(string)` | `[]` | no |
-| admin\_role\_name | IAM Identity Center permission set name granted admin read/write and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO\_<name>\_*. | `string` | `"SAML_FullAccess"` | no |
+| admin\_role\_name | IAM Identity Center permission set name granted admin read/write and exempt from the deny. Matches arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO\_<name>\_*, with or without a region segment before the role name. | `string` | `"SAML_FullAccess"` | no |
 | allowed\_principal\_arns | IAM principal ARNs (wildcards allowed) exempt from the deny-all statement. Must cover every IAM principal granted access in policy\_json. AWS service principals need no entry. | `list(string)` | `[]` | no |
 | cors\_rules | CORS rules for browser access (e.g. presigned PUT uploads). Only affects preflight; access is still governed by the bucket policy and IAM. Empty disables CORS. | ```list(object({ allowed_methods = list(string) allowed_origins = list(string) allowed_headers = optional(list(string), []) expose_headers = optional(list(string), []) max_age_seconds = optional(number) }))``` | `[]` | no |
 | expiration\_days | Days before current objects expire (and noncurrent versions, when versioned). Null disables expiry. | `number` | `null` | no |
